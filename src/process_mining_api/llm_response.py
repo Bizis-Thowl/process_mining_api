@@ -40,6 +40,7 @@ class QueryHandler():
             chunk_id = chunk_id,
             text= chunk.text,
             role_access = chunk.role_access,
+            role_deny= chunk.role_deny,
             source_id = chunk.source_id)
         return was_updated
 
@@ -108,6 +109,7 @@ class QueryHandler():
 
     def user_query(self, user_query):
         retrieved_chunks = None
+        ids = []
         if user_query.with_doc_search and user_query.search_criteria is not None:
             retrieved_chunks = self.__retriever_controller.retrieve_chunks(
                 collection_name = "Test_collection",
@@ -115,16 +117,15 @@ class QueryHandler():
                 search_criteria= user_query.search_criteria,
                 documents = user_query.documents
             )
+            for chunk in retrieved_chunks:
+                ids.append(chunk[0].metadata["id"])
+                print(ids)
         response = self.__retriever_controller.user_query(
             query = user_query.query,
             model = user_query.model,
             persona = user_query.persona,
             retrieved_chunks= retrieved_chunks
         )
-        ids = []
-        for chunk in retrieved_chunks:
-            ids.append(chunk[0].metadata["id"])
-            print(ids)
         return [response, ids]
 
 if __name__ == "__main__":

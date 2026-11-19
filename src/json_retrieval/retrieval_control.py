@@ -1,4 +1,4 @@
-from json_retrieval.json_retriever import Retriever
+from json_retrieval.retriever import Retriever
 from json_retrieval.prompts.prompts import PERSONA_PROMPT, PERSONA_SYSTEM_PROMPT, TEST_PROMPT, TEST_SYSTEM_PROMPT
 from json_retrieval.prompts.prompt_control import generate_prompts
 from process_mining_api.init_phoenix import init_phoenix
@@ -88,14 +88,20 @@ class RetrievalController:
         models = self.llm_client.models.list()
         return models
 
-    def update_chunk(self, collection_name: str, chunk_id: str, text: str, role_access: list[str], source_id: str = None):
+    def update_chunk(self, collection_name: str, chunk_id: str, text: str, role_access: list[str], role_deny: list[str]= None, source_id: str = None):
         self.retriever.create_collection(collection_name)
         if self.get_chunk_by_chunk_id(collection_name, chunk_id) is not None:
             self.delete_chunk(collection_name, chunk_id)
             was_updated = True
         else:
             was_updated = False
-        self.retriever.embed(collection_name, chunk_id,text,role_access,source_id)
+        self.retriever.embed(
+            collection_name=collection_name, 
+            chunk_id=chunk_id,text=text,
+            role_access=role_access,
+            role_deny=role_deny,
+            source_id=source_id
+        )
         return was_updated
 
     def get_collections(self):

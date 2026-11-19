@@ -92,12 +92,18 @@ This API is part of the **KI-InnOMATiV** project and offers several functionalit
 - Added GET chunks\/\{chunk_id\} functionality
 - Added GET chunks\/ functionality
 
+------------------------------------
+0.4.4 - 11.2026
+------------------------------------
+- Fixed an issue in user_query where with_doc_search=False would always yield an error
+- Added role_deny to Chunk, which is an optional list that contains all the roles that are denied access to the Chunk during a user_query
+
 </details>
 """
 
 # FastAPI App initialisieren
 app = FastAPI(title="KI-InnOMATiV LLM API",
-        version="0.4.3",
+        version="0.4.4",
         description=description,
         openapi_tags=tags_metadata)
 
@@ -292,7 +298,7 @@ class Chunk(BaseModel):
     text: str
     role_access: list[str]
     source_id: str = None
-    #collection_name: str = "Default_collection"
+    role_deny: list[str] = []
 
 class QueryResponse(BaseModel):
     query_id: str
@@ -437,7 +443,7 @@ def get_chunk(
     chunk_id:str,
     current_user: Annotated[User, Depends(get_current_active_user)] 
     )-> CompleteChunk:
-    response = query_handler.get_chunk( chunk_id=chunk_id) #collection_name=collection_name,
+    response = query_handler.get_chunk(chunk_id=chunk_id) #collection_name=collection_name,
     if response is None:
             raise HTTPException(status_code=404, detail="Chunk not found.")
     comp_chunk = CompleteChunk(
@@ -445,7 +451,8 @@ def get_chunk(
         chunk = Chunk(
             text = response.payload["page_content"],
             role_access= response.payload["metadata"]["role_access"],
-            source_id= response.payload["metadata"]["source_id"]
+            source_id= response.payload["metadata"]["source_id"],
+            role_deny= response.payload["metadata"]["role_deny"]
         )
     )
     #text = response.payload["page_content"]
@@ -460,7 +467,7 @@ def get_chunk(
             responses={200: {"description": "Successfully deleted"}, 404: {"description": "Chunk_id not found"}})
 def delete_chunk(chunk_id:str, current_user: Annotated[User, Depends(get_current_active_user)]):
     was_deleted = query_handler.delete_chunk(chunk_id)
-    if was_deleted is False:
+    if was_deleted is False or was_deleted is None:
         raise HTTPException(status_code=404, detail="Chunk not found.")
     return "Chunk with the id "+chunk_id+" successfully deleted!"
 

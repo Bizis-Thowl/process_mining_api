@@ -94,9 +94,14 @@ class Retriever():
         #self.create_collection(self.vector_store_name, vec_dim)
         embedding = self.embedder.create_json_embedding(chunks)
     """
-    def embed(self, collection_name:str, chunk_id: str, text: str, role_access: list[str], source_id: str = None):
-        response = self.embedder.create_embedding(collection_name, chunk_id,text,role_access,source_id)
-
+    def embed(self, collection_name:str, chunk_id: str, text: str, role_access: list[str], role_deny: list[str]= None, source_id: str = None):
+        response = self.embedder.create_embedding(
+            collection_name=collection_name, 
+            chunk_id=chunk_id,text=text,
+            role_access=role_access,
+            role_deny=role_deny,
+            source_id=source_id
+        )
         return response
 
     def get_chunk_by_chunk_id(self,collection_name:str, chunk_id: str):
@@ -192,36 +197,25 @@ class Retriever():
                 models.FieldCondition(
                     key="metadata.role_access",
                     match=models.MatchAny(any=user_roles),
-                ),
+                )
+            ],
+            must_not=[
+                models.FieldCondition(
+                    key="metadata.role_deny",
+                    match=models.MatchAny(any=user_roles)
+                )
             ]
         )
-        """
-        iterator = 0
-        #for source in source_ids:
-        filter.append(models.FieldCondition(
-            key="metadata.source_id",
-            match=models.MatchAny(
-                any=source_ids
-            ),
-        ))
-        #iterator +=1
-
-        #for user_role in user_roles:
-        filter.append(models.FieldCondition(
-            key="metadata.role_access",
-            match=models.MatchAny(
-                any=user_roles
-            ),
-        ))
-        #iterator +=1"""
-
-        response =self.vector_store.similarity_search_with_score(
-            #collection_name=collection_name,
-            query=query,
-            filter=filter,
-            search_params=models.SearchParams(hnsw_ef=128, exact=False),
-            k=limit,
-        )
+        for source_id in source_ids:
+            response =self.vector_store.similarity_search_with_score(
+                query=query,
+                filter=filter,
+                search_params=models.SearchParams(hnsw_ef=128, exact=False),
+                k=limit,
+            )
+            for chunk in response:
+                ids.append(chunk[0].metadata["id"])
+                print(ids)
         return response
 
 
@@ -238,10 +232,10 @@ class Embedder():
         self.embeddings = embeddings
 
     # TODO: Make this more flexible. Incorporate in Retreiver and let the vector_stroe be exchangeable 
-    def create_embedding(self, collection_name, chunk_id: str, text: str, role_access: list[str], source_id: str = None):
+    def create_embedding(self, collection_name, chunk_id: str, text: str, role_access: list[str], role_deny: list[str]= None, source_id: str = None):
         if self.vector_store.collection_name != collection_name:
             self.vector_store = QdrantVectorStore(self.client, collection_name, self.embeddings)
-        response = self.vector_store.add_texts(texts= [text], metadatas=[{"id": chunk_id, "role_access": role_access, "source_id": source_id}],ids=[uuid4()])
+        response = self.vector_store.add_texts(texts= [text], metadatas=[{"id": chunk_id, "role_access": role_access, "source_id": source_id, "role_deny":role_deny}],ids=[uuid4()])
         return response
 
     """
