@@ -51,12 +51,10 @@ class RetrievalController:
             span.set_status(StatusCode.OK)
         return response
 
-    def retrieve_chunks(self, collection_name, query, search_criteria, documents=None):
-        source_ids= search_criteria.source_ids
-        user_roles= search_criteria.user_roles
+    def retrieve_chunks(self, query, user_roles, source_ids, documents=None):
+
         #TODO Add documents to retrieval?
         return self.retriever.retrieve_chunks(
-            collection_name=collection_name,
             query = query,
             source_ids= source_ids,
             user_roles= user_roles)
@@ -69,7 +67,7 @@ class RetrievalController:
             persona: str = None,
             retrieved_chunks: str = None):
         [system_prompt, user_query]=generate_prompts(query= query, persona = persona, chunks= retrieved_chunks)
-        print(retrieved_chunks)
+        print("Retrievd chunks here:",retrieved_chunks)
         response = self.llm_client.chat.completions.create(
             model = model,
             messages = [
@@ -213,7 +211,7 @@ if __name__ == "__main__":
         chunk_id= "Test_id3",
         text= text3,
         role_access=["admin"],
-        source_id="Datensystem_1")
+        source_id="Datensystem_1")"""
     query= "Wem gehört der Regenschirm?"
 
     

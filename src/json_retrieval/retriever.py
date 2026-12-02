@@ -181,42 +181,56 @@ class Retriever():
         )
         return self.vector_store
 
-    def retrieve_chunks(self, collection_name, query, source_ids:list[str], user_roles:list[str], limit:int = 20):
+    def create_filter(self, source_ids, user_roles):
+        must = [
+            models.FieldCondition(
+                key="metadata.source_id",
+                match=models.MatchAny(any=source_ids),
+            ),
+            models.FieldCondition(
+                key="metadata.role_access",
+                match=models.MatchAny(any=user_roles),
+            )
+        ] 
+        must_not=[
+            models.FieldCondition(
+                key="metadata.role_deny",
+                match=models.MatchAny(any=user_roles)
+            )
+        ]
+        return models.Filter(
+            must=must,
+            must_not=must_not
+        )
+
+    def retrieve_chunks(self, query, source_ids:list[str], user_roles:list[str], limit:int = 20):
         
-        if self.vector_store.collection_name != collection_name:
-            self.set_vector_store(collection_name=collection_name)
+        #if self.vector_store.collection_name != collection_name:
+        #    self.set_vector_store(collection_name=collection_name)
         print(type(source_ids), source_ids)
         print(type(user_roles), user_roles)
+        if source_ids == []:
+            for name in self.qdr_client.get_collections().collections:
+                source_ids.append(name.name)
         #filter = []
-        filter = models.Filter(
-            must=[
-                models.FieldCondition(
-                    key="metadata.source_id",
-                    match=models.MatchAny(any=source_ids),
-                ),
-                models.FieldCondition(
-                    key="metadata.role_access",
-                    match=models.MatchAny(any=user_roles),
-                )
-            ],
-            must_not=[
-                models.FieldCondition(
-                    key="metadata.role_deny",
-                    match=models.MatchAny(any=user_roles)
-                )
-            ]
-        )
+        filter = self.create_filter(source_ids=source_ids, user_roles= user_roles)
+        ids = []
+        full_response = []
         for source_id in source_ids:
-            response =self.vector_store.similarity_search_with_score(
+            response= self.vector_store.similarity_search_with_score(
                 query=query,
-                filter=filter,
+                query_filter=filter,
                 search_params=models.SearchParams(hnsw_ef=128, exact=False),
                 k=limit,
+                collection_name= source_id
             )
+            full_response= full_response + response
+        """
+        if response is not None:
             for chunk in response:
-                ids.append(chunk[0].metadata["id"])
-                print(ids)
-        return response
+                ids.append(chunk[0].metadata["id"])"""
+        print("Response Retrieve chunks:", response)
+        return full_response
 
 
 

@@ -110,11 +110,20 @@ class QueryHandler():
     def user_query(self, user_query):
         retrieved_chunks = None
         ids = []
-        if user_query.with_doc_search and user_query.search_criteria is not None:
+        #TODO search_criteria ersetzen
+        if user_query.with_doc_search:
+            
+            #if user_query.search_criteria is None:
+            #    source_ids= []
+            #    user_roles = []
+            #else:
+            source_ids= user_query.search_criteria.source_ids
+            user_roles= user_query.search_criteria.user_roles
+                
             retrieved_chunks = self.__retriever_controller.retrieve_chunks(
-                collection_name = "Test_collection",
                 query = user_query.query,
-                search_criteria= user_query.search_criteria,
+                source_ids= source_ids,
+                user_roles= user_roles,
                 documents = user_query.documents
             )
             for chunk in retrieved_chunks:

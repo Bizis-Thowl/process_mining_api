@@ -93,9 +93,10 @@ This API is part of the **KI-InnOMATiV** project and offers several functionalit
 - Added GET chunks\/ functionality
 
 ------------------------------------
-0.4.4 - 11.2026
+0.4.4 - 12.2026
 ------------------------------------
-- Fixed an issue in user_query where with_doc_search=False would always yield an error
+- Fixed and finalized user_query
+- Made changes to SearchCriteria, added a limit
 - Added role_deny to Chunk, which is an optional list that contains all the roles that are denied access to the Chunk during a user_query
 
 </details>
@@ -278,8 +279,9 @@ class Document(BaseModel):
     chunks: list[str]
 
 class SearchCriteria(BaseModel):
+    user_roles: list[str]
     source_ids: list[str] = []
-    user_roles: list[str] = []
+ 
 
 class UserQuery(BaseModel):
     query: str
@@ -330,12 +332,16 @@ class ChunkFilter(BaseModel):
 #################################
 
 
-@app.post("/user_query", tags=["queries"])
+@app.post("/user_query", tags=["queries"],
+           description="Query method with an integrated document search that allows for RAG. Raises an exception if no search criteria is given but with_doc_search is true.",
+           responses={200: {"description": "Returns list of complete chunks"}, 400: {"description": "Bad request. This can also be raised if with_doc_search is true but no search_criteria is given."}})
 def user_query(
     user_query: UserQuery,
     current_user: Annotated[User, Depends(get_current_active_user)]
     )-> QueryResponse:
     #Error handling
+    if user_query.with_doc_search and user_query.search_criteria == None:
+        raise HTTPException(status_code=400, detail="Bad request: You did not specify any search criteria even though with_doc_search is true.")
     context_overflow = False
     wrong_modelname = False
     if context_overflow:
@@ -361,7 +367,7 @@ def user_query(
 @app.get("/chunks", tags=["chunks"], summary="Get chunks",
          description="Gets the chunks whose source ID matches an entry of `source_ids`, or all chunks if absent. The entries contain no text.",
          response_description="The matching chunks; empty if none match.",
-            responses={200: {"description": "Returns list of complete chunks"}, 404: {"description": "Source_id(s) not found"}})
+            responses={200: {"description": "Returns an answer to the query."}, 404: {"description": "Source_id(s) not found"}})
 def get_chunks(query_filter:Annotated[ChunkFilter, Query()], current_user: Annotated[User, Depends(get_current_active_user)]) -> list[CompleteChunk]:
     chunks = query_handler.get_sources(source_ids = query_filter.source_id, limit= query_filter.limit)
     if chunks is None:
